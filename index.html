@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
+<!-- preview -->
 <meta property="og:title" content="Cricket sweepstake">
 <meta property="og:description" content="Standings, fixtures and your team">
 <title>Cricket sweepstake</title>
+<!-- /preview -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow:wght@400;600;700&display=swap">
 <style>
 :root{--ink:#12241B;--soft:#43564C;--line:#CFDAD3;--in:#E3F1E8}
@@ -101,12 +103,12 @@ function tables() {
 
 function draw() {
   const each = D.prizes.shared ? ' each' : '';
-  const w = D.teams[D.winnerId], s = D.teams[D.runnerUpId];
+  const w = D.teams[D.winnerId];
   const soon = D.matches.filter((m) => !done(m));
-  $('#main').innerHTML = `${w ? `<div class="win"><h2>${esc(w.name)} are the winners</h2><p>${esc(w.people.join(', ') || w.name)} ${D.prizes.shared ? 'win' : 'wins'} ${money(D.prizes.winner)}${each}.${s ? ` ${esc(s.people.join(', ') || s.name)} ${D.prizes.shared ? 'get' : 'gets'} ${money(D.prizes.second)}${each} for second.` : ''}</p></div>` : ''}
+  $('#main').innerHTML = `${w ? `<div class="win"><h2>${esc(w.name)} are the winners</h2>${D.winnings.map((x) => `<p><b>${esc(x.word)}, ${money(x.each)}${each}:</b> ${x.teams.map((id) => { const t = D.teams[id]; return esc(t.people.length ? `${t.people.join(', ')} (${t.name})` : t.name); }).join(' and ')}</p>`).join('')}</div>` : ''}
   <div class="tabs"><button type="button" data-tab="table" aria-pressed="${tab === 'table'}">Standings</button><button type="button" data-tab="games" aria-pressed="${tab === 'games'}">Fixtures and results</button></div>
   ${tab === 'table' ? `<label>Find your name<input id="q" type="search" value="${esc(q)}" autocomplete="off"></label><div id="tables" style="display:contents">${tables()}</div>
-  <p class="note">Tap a team for its results, next match and cricketers. Green teams are in the places that go through. The winners get ${money(D.prizes.winner)}${each} and second place ${money(D.prizes.second)}${each}.</p>`
+  <p class="note">Tap a team for its results, next match and cricketers. Green teams are in the places that go through. Prizes: ${D.prizes.list.map((x) => `${x.word.toLowerCase()} ${money(x.each)}`).join(', ')}${each}.</p>`
     : `${soon.length ? `<section class="card pad"><h2 style="padding:10px 0">Coming up</h2>${(all ? soon : soon.slice(0, 5)).map(match).join('')}${soon.length > 5 ? `<button type="button" class="wide" data-all>${all ? 'Show fewer' : `Show all ${soon.length} games`}</button>` : ''}</section>` : ''}
     <section class="card pad"><h2 style="padding:10px 0">Results</h2>${D.matches.filter(done).reverse().map(match).join('') || '<p class="note" style="padding-bottom:12px">No results yet.</p>'}</section>`}`;
 }
@@ -124,9 +126,12 @@ document.addEventListener('input', (e) => { if (e.target.id === 'q') { q = e.tar
   try {
     // A fresh address each minute gets past old copies held by phones.
     const get = async (f) => { const r = await fetch(`data/${f}.json?m=${Math.floor(Date.now() / 60000)}`); if (!r.ok) throw new Error(r.status); return r.json(); };
-    const asked = new URLSearchParams(location.search).get('t');
+    const asked = new URLSearchParams(location.search).get('t') || $('meta[name=tournament]')?.content;
     const id = /^[\w-]{1,40}$/.test(asked || '') ? asked : (await get('latest')).id;
     D = await get(id);
+    // Results published before there could be more than two prizes
+    D.prizes.list ||= [{ word: 'First', each: D.prizes.winner }, { word: 'Second', each: D.prizes.second }];
+    D.winnings ||= [D.winnerId, D.runnerUpId].flatMap((t, i) => (t && D.winnerId ? [{ ...D.prizes.list[i], teams: [t] }] : []));
     document.title = `${D.name} sweepstake`;
     $('#title').textContent = `${D.name} sweepstake`;
     $('#sub').textContent = `Updated ${day(D.updated)}, ${time(D.updated)}. ${D.played} game${D.played === 1 ? '' : 's'} played.`;
